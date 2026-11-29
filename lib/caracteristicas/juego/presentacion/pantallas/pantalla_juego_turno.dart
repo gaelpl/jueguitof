@@ -3,7 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../nucleo/audio/boton_audio.dart';
+import '../../../../nucleo/audio/efecto_audio.dart';
+import '../../../../nucleo/audio/servicio_audio.dart';
 import '../../../../nucleo/tema/colores_region.dart';
+import '../../../../nucleo/tema/movimiento.dart';
 import '../../../autenticacion/datos/servicios/servicio_autenticacion.dart';
 import '../../../autenticacion/presentacion/pantallas/pantalla_login.dart';
 import '../../datos/servicios/servicio_socket.dart';
@@ -15,6 +19,24 @@ import '../../../ranked/presentacion/pantallas/pantalla_resumen_ranked.dart';
 import '../blocs/juego_turno_bloc/juego_turno_bloc.dart';
 import 'pantalla_menu_mapas.dart';
 import 'pantalla_reglas.dart';
+
+EfectoAudio efectoResultadoPartida({
+  ResumenPartida? resumen,
+  JuegoTurnoEstado? estado,
+}) {
+  if (resumen != null) {
+    if (resumen.puesto == 1) return EfectoAudio.victoria;
+    if (resumen.puesto > 1) return EfectoAudio.derrota;
+    return EfectoAudio.fin;
+  }
+
+  if (estado is JuegoGanadoPorAbandono) return EfectoAudio.victoria;
+  if (estado is JuegoFinalizadoPorPuntos) {
+    return estado.esGanadorLocal ? EfectoAudio.victoria : EfectoAudio.derrota;
+  }
+  if (estado is JuegoRendicionLocal) return EfectoAudio.derrota;
+  return EfectoAudio.fin;
+}
 
 /// Pantalla Principal de Juego por Turnos
 class PantallaJuegoTurno extends StatefulWidget {
@@ -53,6 +75,7 @@ class _PantallaJuegoTurnoState extends State<PantallaJuegoTurno> {
   bool _dialogoRendicionAbierto = false;
   bool _sesionExpirada = false;
   bool _resumenMostrado = false;
+  bool _sonidoResultadoReproducido = false;
 
   @override
   void initState() {
@@ -82,6 +105,12 @@ class _PantallaJuegoTurnoState extends State<PantallaJuegoTurno> {
       MaterialPageRoute(builder: (_) => const PantallaLogin()),
       (route) => false,
     );
+  }
+
+  void _reproducirResultado(EfectoAudio efecto) {
+    if (_sonidoResultadoReproducido) return;
+    _sonidoResultadoReproducido = true;
+    ServicioAudio.instancia.reproducir(efecto);
   }
 
   @override
@@ -117,6 +146,7 @@ class _PantallaJuegoTurnoState extends State<PantallaJuegoTurno> {
               title: const Text('Brilliant - Partida'),
               centerTitle: true,
               actions: [
+                BotonAudio(),
                 IconButton(
                   tooltip: 'Reglas del Juego',
                   onPressed: () {
@@ -150,6 +180,9 @@ class _PantallaJuegoTurnoState extends State<PantallaJuegoTurno> {
             body: BlocConsumer<JuegoTurnoBloc, JuegoTurnoEstado>(
               listener: (context, state) {
                 if (state.resultadoRanked != null && !_resumenMostrado) {
+                  _reproducirResultado(
+                    efectoResultadoPartida(resumen: state.resultadoRanked),
+                  );
                   _resumenMostrado = true;
                   _mostrarResumenRanked(context, state.resultadoRanked!);
                   return;
@@ -161,6 +194,7 @@ class _PantallaJuegoTurnoState extends State<PantallaJuegoTurno> {
                     state is JuegoCanceladoDesconexion ||
                     state is JuegoFinalizadoPorPuntos;
                 if (esTerminal && !_partidaTerminada) {
+                  _reproducirResultado(efectoResultadoPartida(estado: state));
                   setState(() => _partidaTerminada = true);
                 }
                 if (state is JuegoGanadoPorAbandono && !state.esRanked) {
@@ -196,9 +230,9 @@ class _PantallaJuegoTurnoState extends State<PantallaJuegoTurno> {
                           children: [
                             if (_conexionInestable) _construirBannerConexion(),
                             AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 300),
-                              switchInCurve: Curves.easeOutCubic,
-                              switchOutCurve: Curves.easeInCubic,
+                              duration: Movimiento.entrada,
+                              switchInCurve: Movimiento.suave,
+                              switchOutCurve: Movimiento.salida,
                               transitionBuilder: (child, animation) {
                                 final deslizamiento = Tween<Offset>(
                                   begin: const Offset(0, -0.2),
@@ -276,62 +310,80 @@ class _PantallaJuegoTurnoState extends State<PantallaJuegoTurno> {
                                           );
                                         }
                                       },
-                                      child: AnimatedContainer(
-                                        duration: const Duration(
-                                          milliseconds: 250,
+                                      child: TweenAnimationBuilder<double>(
+                                        key: ValueKey(
+                                          'celda-$fila-$col-$esObjetivoValido',
                                         ),
-                                        decoration: BoxDecoration(
-                                          color: esObjetivoValido
-                                              ? Colors.amberAccent
-                                              : colorDeRegion(celda.region),
-                                          borderRadius: BorderRadius.circular(
-                                            6,
+                                        duration: Movimiento.rapida,
+                                        curve: Movimiento.suave,
+                                        tween: Tween<double>(
+                                          begin: esObjetivoValido ? 0.96 : 1,
+                                          end: 1,
+                                        ),
+                                        builder: (context, escala, child) {
+                                          return Transform.scale(
+                                            scale: escala,
+                                            child: child,
+                                          );
+                                        },
+                                        child: AnimatedContainer(
+                                          duration: Movimiento.media,
+                                          decoration: BoxDecoration(
+                                            color: esObjetivoValido
+                                                ? Colors.amberAccent
+                                                : colorDeRegion(celda.region),
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                            border: Border.all(
+                                              color: esAncla
+                                                  ? Colors.white
+                                                  : (esObjetivoValido
+                                                        ? Colors.amber.shade900
+                                                        : Colors.black26),
+                                              width: esAncla
+                                                  ? 3.5
+                                                  : (esObjetivoValido ? 3 : 1),
+                                            ),
+                                            boxShadow: esObjetivoValido
+                                                ? [
+                                                    BoxShadow(
+                                                      color: Colors.amber
+                                                          .withValues(
+                                                            alpha: 0.8,
+                                                          ),
+                                                      blurRadius: 8,
+                                                      spreadRadius: 2,
+                                                    ),
+                                                  ]
+                                                : null,
                                           ),
-                                          border: Border.all(
-                                            color: esAncla
-                                                ? Colors.white
+                                          child: Center(
+                                            child: celda.valor != null
+                                                ? Text(
+                                                    '${celda.valor}',
+                                                    style: TextStyle(
+                                                      fontSize: 18,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color:
+                                                          celda.region ==
+                                                                  Region
+                                                                      .amarillo ||
+                                                              celda.region ==
+                                                                  Region.blanco
+                                                          ? Colors.black
+                                                          : Colors.white,
+                                                    ),
+                                                  )
                                                 : (esObjetivoValido
-                                                      ? Colors.amber.shade900
-                                                      : Colors.black26),
-                                            width: esAncla
-                                                ? 3.5
-                                                : (esObjetivoValido ? 3 : 1),
+                                                      ? const Icon(
+                                                          Icons.add_circle,
+                                                          color: Colors.black87,
+                                                          size: 22,
+                                                        )
+                                                      : null),
                                           ),
-                                          boxShadow: esObjetivoValido
-                                              ? [
-                                                  BoxShadow(
-                                                    color: Colors.amber
-                                                        .withValues(alpha: 0.8),
-                                                    blurRadius: 8,
-                                                    spreadRadius: 2,
-                                                  ),
-                                                ]
-                                              : null,
-                                        ),
-                                        child: Center(
-                                          child: celda.valor != null
-                                              ? Text(
-                                                  '${celda.valor}',
-                                                  style: TextStyle(
-                                                    fontSize: 18,
-                                                    fontWeight: FontWeight.bold,
-                                                    color:
-                                                        celda.region ==
-                                                                Region
-                                                                    .amarillo ||
-                                                            celda.region ==
-                                                                Region.blanco
-                                                        ? Colors.black
-                                                        : Colors.white,
-                                                  ),
-                                                )
-                                              : (esObjetivoValido
-                                                    ? const Icon(
-                                                        Icons.add_circle,
-                                                        color: Colors.black87,
-                                                        size: 22,
-                                                      )
-                                                    : null),
                                         ),
                                       ),
                                     );
@@ -644,9 +696,11 @@ class _PantallaJuegoTurnoState extends State<PantallaJuegoTurno> {
 
   void _mostrarMapaRival(BuildContext context, JugadorPartida rival) {
     final JuegoTurnoBloc bloc = context.read<JuegoTurnoBloc>();
-    showDialog<void>(
+    showGeneralDialog<void>(
       context: context,
-      builder: (dialogContext) {
+      barrierLabel: 'Mapa del rival',
+      transitionDuration: Movimiento.rapida,
+      pageBuilder: (dialogContext, _, _) {
         return BlocProvider.value(
           value: bloc,
           child: AlertDialog(
@@ -769,6 +823,16 @@ class _PantallaJuegoTurnoState extends State<PantallaJuegoTurno> {
           ),
         );
       },
+      transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
+        final Animation<double> escala = Tween<double>(
+          begin: 0.96,
+          end: 1,
+        ).animate(CurvedAnimation(parent: animation, curve: Movimiento.suave));
+        return FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(scale: escala, child: child),
+        );
+      },
     );
   }
 
@@ -827,12 +891,28 @@ class _PantallaJuegoTurnoState extends State<PantallaJuegoTurno> {
               'Puntuación:',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-            Text(
-              '${state.puntuacionTotal} pts',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: Theme.of(context).colorScheme.primary,
+            AnimatedSwitcher(
+              duration: Movimiento.media,
+              switchInCurve: Movimiento.suave,
+              switchOutCurve: Movimiento.salida,
+              transitionBuilder: (child, animation) {
+                final deslizamiento = Tween<Offset>(
+                  begin: const Offset(0, 0.2),
+                  end: Offset.zero,
+                ).animate(animation);
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(position: deslizamiento, child: child),
+                );
+              },
+              child: Text(
+                '${state.puntuacionTotal} pts',
+                key: ValueKey(state.puntuacionTotal),
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
               ),
             ),
           ],
@@ -1025,52 +1105,69 @@ class _PantallaJuegoTurnoState extends State<PantallaJuegoTurno> {
               final Color color = colorDeRegion(registro.region);
               final String nombre = nombreDeRegion(registro.region);
 
-              return Container(
-                key: Key(
-                  'historial-region-${registro.region.name}-${registro.puesto}-$index',
+              return TweenAnimationBuilder<double>(
+                key: ValueKey(
+                  'anim-historial-${registro.region.name}-${registro.puesto}-$index',
                 ),
-                width: 132,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: registro.puntos > 0
-                      ? color.withValues(alpha: 0.14)
-                      : Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: registro.puntos > 0
-                        ? color.withValues(alpha: 0.7)
-                        : Colors.grey.shade300,
+                duration: Movimiento.media,
+                curve: Movimiento.suave,
+                tween: Tween<double>(begin: 0, end: 1),
+                builder: (context, progreso, child) {
+                  return Opacity(
+                    opacity: progreso,
+                    child: Transform.translate(
+                      offset: Offset(12 * (1 - progreso), 0),
+                      child: child,
+                    ),
+                  );
+                },
+                child: Container(
+                  key: Key(
+                    'historial-region-${registro.region.name}-${registro.puesto}-$index',
                   ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      nombre,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                      ),
+                  width: 132,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: registro.puntos > 0
+                        ? color.withValues(alpha: 0.14)
+                        : Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: registro.puntos > 0
+                          ? color.withValues(alpha: 0.7)
+                          : Colors.grey.shade300,
                     ),
-                    Text(
-                      '${registro.usuario} · ${registro.puesto}º · '
-                      '${registro.puntos} pts',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: registro.puntos > 0
-                            ? Colors.black87
-                            : Colors.grey.shade600,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        nombre,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    ),
-                  ],
+                      Text(
+                        '${registro.usuario} · ${registro.puesto}º · '
+                        '${registro.puntos} pts',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: registro.puntos > 0
+                              ? Colors.black87
+                              : Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
@@ -1374,19 +1471,24 @@ class _PantallaJuegoTurnoState extends State<PantallaJuegoTurno> {
     required bool esAncla,
     VoidCallback? onTap,
   }) {
-    return ChoiceChip(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      label: Text(
-        '$valorDado',
-        style: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: esAncla ? Colors.white : Colors.black87,
+    return AnimatedScale(
+      scale: esAncla ? 1.06 : 1,
+      duration: Movimiento.rapida,
+      curve: Movimiento.suave,
+      child: ChoiceChip(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        label: Text(
+          '$valorDado',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: esAncla ? Colors.white : Colors.black87,
+          ),
         ),
+        selected: esAncla,
+        selectedColor: Theme.of(context).colorScheme.primary,
+        onSelected: _conexionInestable || onTap == null ? null : (_) => onTap(),
       ),
-      selected: esAncla,
-      selectedColor: Theme.of(context).colorScheme.primary,
-      onSelected: _conexionInestable || onTap == null ? null : (_) => onTap(),
     );
   }
 }

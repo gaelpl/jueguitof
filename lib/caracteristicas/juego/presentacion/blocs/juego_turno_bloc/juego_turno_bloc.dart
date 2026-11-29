@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../../nucleo/audio/efecto_audio.dart';
+import '../../../../../nucleo/audio/servicio_audio.dart';
 import '../../../datos/servicios/servicio_socket.dart';
 import '../../../dominio/entidades/jugador_partida.dart';
 import '../../../dominio/entidades/tablero_rival.dart';
@@ -15,11 +17,13 @@ export 'juego_turno_state.dart';
 
 class JuegoTurnoBloc extends Bloc<JuegoTurnoEvento, JuegoTurnoEstado> {
   final ServicioSocket _servicioSocket;
+  final EfectosAudio _efectos;
   final String? _codigoSala;
   final int _numeroMapa;
   final Duration _duracionMensajeAyuda;
   String? _tuIdSocket;
   final Set<String> _regionesReclamadas = {};
+  final Set<String> _regionesSonadas = {};
   Timer? _temporizadorMensajeAyuda;
   Timer? _temporizadorRonda;
 
@@ -51,7 +55,9 @@ class JuegoTurnoBloc extends Bloc<JuegoTurnoEvento, JuegoTurnoEstado> {
     String? tuIdSocket,
     String? anfitrion,
     String modo = 'casual',
+    EfectosAudio? efectosAudio,
   }) : _servicioSocket = servicioSocket ?? ServicioSocket.instancia,
+       _efectos = efectosAudio ?? ServicioAudio.instancia,
        _codigoSala = codigoSala,
        _numeroMapa = numeroMapa,
        _tuIdSocket = tuIdSocket,
@@ -271,6 +277,7 @@ class JuegoTurnoBloc extends Bloc<JuegoTurnoEvento, JuegoTurnoEstado> {
         limpiarMensajeAyuda: true,
       ),
     );
+    _efectos.reproducir(EfectoAudio.dados);
   }
 
   void _onDadosLanzados(
@@ -295,6 +302,7 @@ class JuegoTurnoBloc extends Bloc<JuegoTurnoEvento, JuegoTurnoEstado> {
         limpiarMensajeAyuda: true,
       ),
     );
+    _efectos.reproducir(EfectoAudio.dados);
 
     _iniciarTemporizadorRonda();
   }
@@ -311,6 +319,7 @@ class JuegoTurnoBloc extends Bloc<JuegoTurnoEvento, JuegoTurnoEstado> {
     );
 
     _emitirAccionTurno();
+    _efectos.reproducir(EfectoAudio.saltar);
   }
 
   void _onRondaLista(EventoRondaLista event, Emitter<JuegoTurnoEstado> emit) {
@@ -396,6 +405,7 @@ class JuegoTurnoBloc extends Bloc<JuegoTurnoEvento, JuegoTurnoEstado> {
     );
 
     _resaltarObjetivosDelDado(emit);
+    _efectos.reproducir(EfectoAudio.ancla);
   }
 
   void _resaltarObjetivosDelDado(Emitter<JuegoTurnoEstado> emit) {
@@ -482,6 +492,7 @@ class JuegoTurnoBloc extends Bloc<JuegoTurnoEvento, JuegoTurnoEstado> {
         limpiarMensajeAyuda: validas.isNotEmpty,
       ),
     );
+    _efectos.reproducir(EfectoAudio.ancla);
 
     if (validas.isEmpty) {
       _mostrarMensajeAyuda(mensajeAnclaSinOpciones(dColocar.valor), emit);
@@ -516,6 +527,7 @@ class JuegoTurnoBloc extends Bloc<JuegoTurnoEvento, JuegoTurnoEstado> {
 
     event.celdaObjetivo.asignarValor(dColocar.valor);
     _enviarTableroLocal();
+    _efectos.reproducir(EfectoAudio.colocar);
 
     if (state.esMultijugador) {
       emit(
@@ -527,6 +539,7 @@ class JuegoTurnoBloc extends Bloc<JuegoTurnoEvento, JuegoTurnoEstado> {
         ),
       );
       _reclamarRegionesCompletadas();
+      _notificarRegionesCompletadas();
       _emitirAccionTurno();
       return;
     }
@@ -542,6 +555,7 @@ class JuegoTurnoBloc extends Bloc<JuegoTurnoEvento, JuegoTurnoEstado> {
         limpiarMensajeAyuda: true,
       ),
     );
+    _notificarRegionesCompletadas();
   }
 
   void _onMovimientoInvalido(
@@ -728,6 +742,12 @@ class JuegoTurnoBloc extends Bloc<JuegoTurnoEvento, JuegoTurnoEstado> {
         puntuacionTotal: jugadorLocal?.puntuacion ?? state.puntuacionTotal,
       ),
     );
+
+    for (final RegistroRegion registro in event.historialRegiones) {
+      if (!_regionesSonadas.add(registro.region.name)) continue;
+      _efectos.reproducir(EfectoAudio.region);
+      break;
+    }
   }
 
   void _onPartidaGanada(
@@ -893,6 +913,14 @@ class JuegoTurnoBloc extends Bloc<JuegoTurnoEvento, JuegoTurnoEstado> {
       } catch (_) {
         _regionesReclamadas.remove(region.name);
       }
+    }
+  }
+
+  void _notificarRegionesCompletadas() {
+    for (final Region region in Region.values) {
+      if (!estaRegionCompletada(state.tablero, region)) continue;
+      if (!_regionesSonadas.add(region.name)) continue;
+      _efectos.reproducir(EfectoAudio.region);
     }
   }
 

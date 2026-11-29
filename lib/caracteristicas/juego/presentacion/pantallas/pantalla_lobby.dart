@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../autenticacion/datos/servicios/servicio_autenticacion.dart';
 import '../../../autenticacion/presentacion/pantallas/pantalla_login.dart';
+import '../../../../nucleo/audio/boton_audio.dart';
+import '../../../../nucleo/tema/movimiento.dart';
 import '../../datos/mapas_oficiales.dart';
 import '../../datos/servicios/servicio_socket.dart';
 import '../../dominio/entidades/jugador_partida.dart';
@@ -186,19 +188,25 @@ class _PantallaLobbyContenidoState extends State<_PantallaLobbyContenido> {
               child: SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.all(8),
-                  child: IconButton(
-                    tooltip: 'Reglas del Juego',
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const PantallaReglas(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      BotonAudio(color: Colors.white),
+                      IconButton(
+                        tooltip: 'Reglas del Juego',
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const PantallaReglas(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.menu_book_rounded,
+                          color: Colors.white,
                         ),
-                      );
-                    },
-                    icon: const Icon(
-                      Icons.menu_book_rounded,
-                      color: Colors.white,
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -493,23 +501,28 @@ class _PantallaLobbyContenidoState extends State<_PantallaLobbyContenido> {
         ] else
           Column(
             children: [
-              _BotonPrincipal(
-                cargando: iniciando,
-                texto: tuListo ? 'Cancelar Listo' : 'Listo',
-                icono: tuListo
-                    ? Icons.cancel_outlined
-                    : Icons.check_circle_outline,
-                activo: tuListo,
-                onPressed: iniciando
-                    ? null
-                    : () {
-                        context.read<LobbyBloc>().add(
-                          CambiarListoJugador(
-                            codigo: estado.codigo,
-                            listo: !tuListo,
-                          ),
-                        );
-                      },
+              AnimatedScale(
+                scale: tuListo ? 1.02 : 1,
+                duration: Movimiento.rapida,
+                curve: Movimiento.suave,
+                child: _BotonPrincipal(
+                  cargando: iniciando,
+                  texto: tuListo ? 'Cancelar Listo' : 'Listo',
+                  icono: tuListo
+                      ? Icons.cancel_outlined
+                      : Icons.check_circle_outline,
+                  activo: tuListo,
+                  onPressed: iniciando
+                      ? null
+                      : () {
+                          context.read<LobbyBloc>().add(
+                            CambiarListoJugador(
+                              codigo: estado.codigo,
+                              listo: !tuListo,
+                            ),
+                          );
+                        },
+                ),
               ),
               const SizedBox(height: 10),
               Row(
@@ -584,7 +597,9 @@ class _PantallaLobbyContenidoState extends State<_PantallaLobbyContenido> {
               ),
             ),
           ),
-          Container(
+          AnimatedContainer(
+            duration: Movimiento.rapida,
+            curve: Movimiento.suave,
             margin: const EdgeInsets.only(left: 6),
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
             decoration: BoxDecoration(
@@ -594,10 +609,19 @@ class _PantallaLobbyContenidoState extends State<_PantallaLobbyContenido> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  listo ? Icons.check_circle : Icons.schedule,
-                  size: 13,
-                  color: listo ? const Color(0xFF15803D) : _textoSecundario,
+                AnimatedSwitcher(
+                  duration: Movimiento.rapida,
+                  switchInCurve: Movimiento.suave,
+                  switchOutCurve: Movimiento.salida,
+                  transitionBuilder: (child, animation) {
+                    return ScaleTransition(scale: animation, child: child);
+                  },
+                  child: Icon(
+                    listo ? Icons.check_circle : Icons.schedule,
+                    key: ValueKey(listo ? 'listo' : 'esperando'),
+                    size: 13,
+                    color: listo ? const Color(0xFF15803D) : _textoSecundario,
+                  ),
                 ),
                 const SizedBox(width: 4),
                 Text(
@@ -980,7 +1004,23 @@ class _BotonPrincipal extends StatelessWidget {
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(icono, color: Colors.white, size: 20),
+                        AnimatedSwitcher(
+                          duration: Movimiento.rapida,
+                          switchInCurve: Movimiento.suave,
+                          switchOutCurve: Movimiento.salida,
+                          transitionBuilder: (child, animation) {
+                            return ScaleTransition(
+                              scale: animation,
+                              child: child,
+                            );
+                          },
+                          child: Icon(
+                            icono,
+                            key: ValueKey(icono.codePoint),
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           texto,

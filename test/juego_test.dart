@@ -9,7 +9,10 @@ import 'package:jueguitof/caracteristicas/juego/presentacion/blocs/inicio_juego_
 import 'package:jueguitof/caracteristicas/juego/presentacion/blocs/juego_bloc.dart';
 import 'package:jueguitof/caracteristicas/juego/presentacion/blocs/juego_turno_bloc/juego_turno_bloc.dart';
 import 'package:jueguitof/caracteristicas/juego/presentacion/blocs/lobby_bloc/lobby_bloc.dart';
+import 'package:jueguitof/nucleo/audio/efecto_audio.dart';
 import 'package:jueguitof/nucleo/tema/colores_region.dart';
+
+import 'nucleo/audio/efectos_espia.dart';
 
 void main() {
   group('Regla Rojo / Amarillo (todos diferentes)', () {
@@ -999,10 +1002,7 @@ void main() {
     });
 
     test('guarda snapshots de rivales y ignora el tablero local', () async {
-      final bloc = JuegoTurnoBloc(
-        CreadorMapas.mapa1(),
-        tuIdSocket: 'socket-a',
-      );
+      final bloc = JuegoTurnoBloc(CreadorMapas.mapa1(), tuIdSocket: 'socket-a');
 
       bloc.add(
         EventoTablerosActualizados(
@@ -1027,7 +1027,8 @@ void main() {
 
       expect(bloc.state.tablerosRivales.keys, equals(['socket-b']));
       expect(
-        bloc.state.tablerosRivales['socket-b']?.tablero.obtenerCeldaEn(2, 0)
+        bloc.state.tablerosRivales['socket-b']?.tablero
+            .obtenerCeldaEn(2, 0)
             ?.valor,
         5,
       );
@@ -1037,74 +1038,256 @@ void main() {
   });
 
   group('LobbyBloc - estado Listo', () {
-    test('sincroniza el toggle hacia atrás con la lista de jugadores', () async {
-      final bloc = LobbyBloc();
+    test(
+      'sincroniza el toggle hacia atrás con la lista de jugadores',
+      () async {
+        final bloc = LobbyBloc();
 
-      bloc.add(SalaCreadaRecibida('ABC123', tuIdSocket: 'socket-luis'));
-      await pumpEventQueue();
+        bloc.add(SalaCreadaRecibida('ABC123', tuIdSocket: 'socket-luis'));
+        await pumpEventQueue();
 
-      bloc.add(
-        SalaActualizadaRecibida(
-          codigo: 'ABC123',
-          anfitrion: 'socket-ana',
-          jugadores: [
-            JugadorPartida(
-              idSocket: 'socket-ana',
-              idUsuario: 1,
-              usuario: 'Ana',
-              listo: true,
-            ),
-            JugadorPartida(
-              idSocket: 'socket-luis',
-              idUsuario: 2,
-              usuario: 'Luis',
-              listo: true,
-            ),
-          ],
-          listosIds: ['socket-ana', 'socket-luis'],
-        ),
-      );
-      await pumpEventQueue();
+        bloc.add(
+          SalaActualizadaRecibida(
+            codigo: 'ABC123',
+            anfitrion: 'socket-ana',
+            jugadores: [
+              JugadorPartida(
+                idSocket: 'socket-ana',
+                idUsuario: 1,
+                usuario: 'Ana',
+                listo: true,
+              ),
+              JugadorPartida(
+                idSocket: 'socket-luis',
+                idUsuario: 2,
+                usuario: 'Luis',
+                listo: true,
+              ),
+            ],
+            listosIds: ['socket-ana', 'socket-luis'],
+          ),
+        );
+        await pumpEventQueue();
 
-      expect((bloc.state as EsperandoJugadores).todosListos, isTrue);
+        expect((bloc.state as EsperandoJugadores).todosListos, isTrue);
 
-      bloc.add(
-        EstadoListosRecibido(
-          codigo: 'ABC123',
-          listosIds: ['socket-ana'],
-          todosListos: false,
-        ),
-      );
-      await pumpEventQueue();
+        bloc.add(
+          EstadoListosRecibido(
+            codigo: 'ABC123',
+            listosIds: ['socket-ana'],
+            todosListos: false,
+          ),
+        );
+        await pumpEventQueue();
 
-      final esperando = bloc.state as EsperandoJugadores;
-      expect(
-        esperando.jugadores.firstWhere((j) => j.idSocket == 'socket-luis').listo,
-        isFalse,
-      );
-      expect(esperando.listosIds, equals(['socket-ana']));
+        final esperando = bloc.state as EsperandoJugadores;
+        expect(
+          esperando.jugadores
+              .firstWhere((j) => j.idSocket == 'socket-luis')
+              .listo,
+          isFalse,
+        );
+        expect(esperando.listosIds, equals(['socket-ana']));
 
-      bloc.add(
-        EstadoListosRecibido(
-          codigo: 'ABC123',
-          listosIds: const [],
-          todosListos: false,
-        ),
-      );
-      await pumpEventQueue();
+        bloc.add(
+          EstadoListosRecibido(
+            codigo: 'ABC123',
+            listosIds: const [],
+            todosListos: false,
+          ),
+        );
+        await pumpEventQueue();
 
-      final sinListos = bloc.state as EsperandoJugadores;
-      expect(
-        sinListos.jugadores.every((jugador) => !jugador.listo),
-        isTrue,
-      );
-      expect(sinListos.listosIds, isEmpty);
+        final sinListos = bloc.state as EsperandoJugadores;
+        expect(sinListos.jugadores.every((jugador) => !jugador.listo), isTrue);
+        expect(sinListos.listosIds, isEmpty);
 
-      await bloc.close();
+        await bloc.close();
+      },
+    );
+
+    test(
+      'conserva el socket local para que el invitado pueda alternar',
+      () async {
+        final bloc = LobbyBloc();
+
+        bloc.add(
+          SalaActualizadaRecibida(
+            codigo: 'ABC123',
+            anfitrion: 'socket-ana',
+            tuIdSocket: 'socket-luis',
+            jugadores: [
+              JugadorPartida(
+                idSocket: 'socket-ana',
+                idUsuario: 1,
+                usuario: 'Ana',
+                listo: true,
+              ),
+              JugadorPartida(
+                idSocket: 'socket-luis',
+                idUsuario: 2,
+                usuario: 'Luis',
+                listo: false,
+              ),
+            ],
+            listosIds: ['socket-ana'],
+          ),
+        );
+        await pumpEventQueue();
+
+        final inicial = bloc.state as EsperandoJugadores;
+        expect(inicial.tuIdSocket, 'socket-luis');
+        expect(
+          inicial.jugadores
+              .firstWhere((j) => j.idSocket == 'socket-luis')
+              .listo,
+          isFalse,
+        );
+
+        bloc.add(
+          EstadoListosRecibido(
+            codigo: 'ABC123',
+            listosIds: ['socket-ana', 'socket-luis'],
+            todosListos: true,
+            tuIdSocket: 'socket-luis',
+          ),
+        );
+        await pumpEventQueue();
+
+        final actualizado = bloc.state as EsperandoJugadores;
+        expect(actualizado.tuIdSocket, 'socket-luis');
+        expect(actualizado.todosListos, isTrue);
+        expect(
+          actualizado.jugadores
+              .firstWhere((j) => j.idSocket == 'socket-luis')
+              .listo,
+          isTrue,
+        );
+
+        await bloc.close();
+      },
+    );
+  });
+
+  group('Efectos de audio de JuegoTurnoBloc', () {
+    late Tablero tablero;
+    late EfectosEspia efectos;
+    late JuegoTurnoBloc bloc;
+
+    setUp(() {
+      final zonas = [
+        Zona(region: Region.azulNorte, tipo: TipoAzul()),
+        Zona(region: Region.verdeNoroeste, tipo: TipoVerde()),
+      ];
+      final celdas = [
+        Celda(columna: 0, fila: 0, region: Region.azulNorte, valor: 3),
+        Celda(columna: 1, fila: 0, region: Region.verdeNoroeste, valor: null),
+      ];
+      tablero = Tablero(alto: 7, ancho: 7, celdas: celdas, zonas: zonas);
+      efectos = EfectosEspia();
+      bloc = JuegoTurnoBloc(tablero, efectosAudio: efectos);
     });
 
-    test('conserva el socket local para que el invitado pueda alternar', () async {
-      final bloc = LobbyBloc();
+    tearDown(() {
+      bloc.close();
+    });
+
+    test('reproduce ancla y colocar durante una jugada', () async {
+      bloc.add(
+        EventoLanzarDados(
+          dado1Forzado: const Dado(3),
+          dado2Forzado: const Dado(5),
+        ),
+      );
+      await pumpEventQueue();
+      expect(efectos.reproducidos, <EfectoAudio>[EfectoAudio.dados]);
+
+      bloc.add(EventoSeleccionarDadoAncla(0));
+      await pumpEventQueue();
+      expect(efectos.reproducidos, <EfectoAudio>[
+        EfectoAudio.dados,
+        EfectoAudio.ancla,
+      ]);
+
+      bloc.add(EventoSeleccionarAnclaTablero(tablero.obtenerCeldaEn(0, 0)!));
+      await pumpEventQueue();
+      expect(efectos.reproducidos, <EfectoAudio>[
+        EfectoAudio.dados,
+        EfectoAudio.ancla,
+        EfectoAudio.ancla,
+      ]);
+
+      bloc.add(
+        EventoColocarNumeroEnObjetivo(bloc.state.celdasObjetivoValidas.first),
+      );
+      await pumpEventQueue();
+      expect(efectos.reproducidos, contains(EfectoAudio.colocar));
+    });
+
+    test('reproduce dados cuando llega la actualización remota', () async {
+      bloc.add(
+        EventoDadosLanzados(
+          dado1: const Dado(3),
+          dado2: const Dado(5),
+          anfitrion: 'socket-ana',
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(efectos.reproducidos, <EfectoAudio>[EfectoAudio.dados]);
+    });
+
+    test('reproduce saltar cuando se cede el turno', () async {
+      bloc.add(
+        EventoDadosLanzados(
+          dado1: const Dado(3),
+          dado2: const Dado(5),
+          anfitrion: 'socket-ana',
+        ),
+      );
+      await pumpEventQueue();
+
+      bloc.add(EventoSaltarTurno());
+      await pumpEventQueue();
+
+      expect(efectos.reproducidos, <EfectoAudio>[
+        EfectoAudio.dados,
+        EfectoAudio.saltar,
+      ]);
+    });
+
+    test('reproduce region una sola vez por historial', () async {
+      final RegistroRegion registro = RegistroRegion(
+        region: Region.verdeNoroeste,
+        usuario: 'Ana',
+        puesto: 1,
+        puntos: 6,
+      );
+
+      bloc.add(
+        EventoPuntuacionesActualizadas(
+          jugadores: const [],
+          historialRegiones: [registro],
+        ),
+      );
+      await pumpEventQueue();
+
+      bloc.add(
+        EventoPuntuacionesActualizadas(
+          jugadores: const [],
+          historialRegiones: [registro],
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(efectos.reproducidos, <EfectoAudio>[EfectoAudio.region]);
+    });
+  });
+
+  group('Efectos de audio de LobbyBloc', () {
+    test('reproduce listoOn y listoOff al alternar el estado', () async {
+      final EfectosEspia efectos = EfectosEspia();
+      final LobbyBloc bloc = LobbyBloc(efectosAudio: efectos);
 
       bloc.add(
         SalaActualizadaRecibida(
@@ -1130,32 +1313,40 @@ void main() {
       );
       await pumpEventQueue();
 
-      final inicial = bloc.state as EsperandoJugadores;
-      expect(inicial.tuIdSocket, 'socket-luis');
-      expect(
-        inicial.jugadores.firstWhere((j) => j.idSocket == 'socket-luis').listo,
-        isFalse,
-      );
+      bloc.add(const CambiarListoJugador(codigo: 'ABC123', listo: true));
+      await pumpEventQueue();
 
       bloc.add(
-        EstadoListosRecibido(
+        SalaActualizadaRecibida(
           codigo: 'ABC123',
-          listosIds: ['socket-ana', 'socket-luis'],
-          todosListos: true,
+          anfitrion: 'socket-ana',
           tuIdSocket: 'socket-luis',
+          jugadores: [
+            JugadorPartida(
+              idSocket: 'socket-ana',
+              idUsuario: 1,
+              usuario: 'Ana',
+              listo: true,
+            ),
+            JugadorPartida(
+              idSocket: 'socket-luis',
+              idUsuario: 2,
+              usuario: 'Luis',
+              listo: true,
+            ),
+          ],
+          listosIds: ['socket-ana', 'socket-luis'],
         ),
       );
       await pumpEventQueue();
 
-      final actualizado = bloc.state as EsperandoJugadores;
-      expect(actualizado.tuIdSocket, 'socket-luis');
-      expect(actualizado.todosListos, isTrue);
-      expect(
-        actualizado.jugadores
-            .firstWhere((j) => j.idSocket == 'socket-luis')
-            .listo,
-        isTrue,
-      );
+      bloc.add(const CambiarListoJugador(codigo: 'ABC123', listo: false));
+      await pumpEventQueue();
+
+      expect(efectos.reproducidos, <EfectoAudio>[
+        EfectoAudio.listoOn,
+        EfectoAudio.listoOff,
+      ]);
 
       await bloc.close();
     });

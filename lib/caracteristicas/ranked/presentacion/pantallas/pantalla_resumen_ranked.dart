@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../nucleo/audio/boton_audio.dart';
+import '../../../../nucleo/tema/movimiento.dart';
 import '../../../juego/presentacion/pantallas/pantalla_menu_mapas.dart';
 import '../../dominio/entidades/resumen_partida.dart';
 import '../../dominio/rangos.dart';
@@ -30,6 +32,7 @@ class PantallaResumenRanked extends StatelessWidget {
         backgroundColor: _azulProfundo,
         foregroundColor: Colors.white,
         automaticallyImplyLeading: false,
+        actions: [BotonAudio(color: Colors.white)],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -111,57 +114,84 @@ class PantallaResumenRanked extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colorDelta.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '${resumen.rpDelta >= 0 ? '+' : ''}${resumen.rpDelta} RP',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: colorDelta,
+                      TweenAnimationBuilder<double>(
+                        duration: Movimiento.entrada,
+                        curve: Movimiento.suave,
+                        tween: Tween<double>(begin: 0.9, end: 1),
+                        builder: (context, escala, child) {
+                          return Transform.scale(scale: escala, child: child);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorDelta.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '${resumen.rpDelta >= 0 ? '+' : ''}${resumen.rpDelta} RP',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: colorDelta,
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 22,
-                            backgroundColor: colorLiga.withValues(alpha: 0.16),
-                            child: Icon(Icons.shield_rounded, color: colorLiga),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${resumen.ligaDespues} ${obtenerDivision(resumen.rpDespues)}',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w900,
-                                    color: _textoPrincipal,
-                                  ),
-                                ),
-                                if (resumen.cambioLiga)
+                      TweenAnimationBuilder<double>(
+                        duration: Movimiento.entrada,
+                        curve: Movimiento.suave,
+                        tween: Tween<double>(begin: 0, end: 1),
+                        builder: (context, progreso, child) {
+                          return Opacity(
+                            opacity: progreso,
+                            child: Transform.translate(
+                              offset: Offset(12 * (1 - progreso), 0),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 22,
+                              backgroundColor: colorLiga.withValues(
+                                alpha: 0.16,
+                              ),
+                              child: Icon(
+                                Icons.shield_rounded,
+                                color: colorLiga,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                                   Text(
-                                    'Antes: ${resumen.ligaAntes}',
+                                    '${resumen.ligaDespues} ${obtenerDivision(resumen.rpDespues)}',
                                     style: const TextStyle(
-                                      fontSize: 12,
-                                      color: _textoSecundario,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                      color: _textoPrincipal,
                                     ),
                                   ),
-                              ],
+                                  if (resumen.cambioLiga)
+                                    Text(
+                                      'Antes: ${resumen.ligaAntes}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: _textoSecundario,
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),

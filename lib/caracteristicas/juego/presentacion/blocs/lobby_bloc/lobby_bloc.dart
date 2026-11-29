@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../../nucleo/audio/efecto_audio.dart';
+import '../../../../../nucleo/audio/servicio_audio.dart';
 import '../../../datos/servicios/servicio_socket.dart';
 import '../../../dominio/entidades/jugador_partida.dart';
 import '../../../dominio/entidades/modo_partida.dart';
@@ -13,6 +15,7 @@ export 'lobby_state.dart';
 
 class LobbyBloc extends Bloc<LobbyEvento, LobbyEstado> {
   final ServicioSocket _servicioSocket;
+  final EfectosAudio _efectos;
   ModoPartida _modoSolicitado = ModoPartida.casual;
 
   late final StreamSubscription<String> _suscripcionSalaCreada;
@@ -24,8 +27,9 @@ class LobbyBloc extends Bloc<LobbyEvento, LobbyEstado> {
   late final StreamSubscription<String> _suscripcionErrorConexion;
   late final StreamSubscription<bool> _suscripcionSesionInvalida;
 
-  LobbyBloc({ServicioSocket? servicioSocket})
+  LobbyBloc({ServicioSocket? servicioSocket, EfectosAudio? efectosAudio})
     : _servicioSocket = servicioSocket ?? ServicioSocket.instancia,
+      _efectos = efectosAudio ?? ServicioAudio.instancia,
       super(const LobbyInicial()) {
     on<CrearSalaSolicitada>(_alSolicitarCrearSala);
     on<UnirseSalaSolicitada>(_alSolicitarUnirseSala);
@@ -277,6 +281,9 @@ class LobbyBloc extends Bloc<LobbyEvento, LobbyEstado> {
         : evento.listo;
 
     emitir(_estadoConListo(estadoActual, listoDestino));
+    _efectos.reproducir(
+      listoDestino ? EfectoAudio.listoOn : EfectoAudio.listoOff,
+    );
 
     try {
       if (!_servicioSocket.conectado) {

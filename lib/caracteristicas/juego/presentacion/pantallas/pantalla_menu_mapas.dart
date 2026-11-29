@@ -5,6 +5,7 @@ import '../../../autenticacion/datos/servicios/servicio_autenticacion.dart';
 import '../../../autenticacion/presentacion/pantallas/pantalla_login.dart';
 import '../../../ranked/presentacion/blocs/clasificacion_bloc/clasificacion_bloc.dart';
 import '../../../ranked/presentacion/pantallas/pantalla_clasificacion.dart';
+import '../../../../nucleo/audio/boton_audio.dart';
 import '../../datos/mapas_oficiales.dart';
 import 'pantalla_lobby.dart';
 import 'pantalla_reglas.dart';
@@ -437,6 +438,7 @@ class PantallaMenuMapas extends StatelessWidget {
                       ],
                     ),
                   ),
+                  BotonAudio(color: Colors.white),
                   PopupMenuButton<String>(
                     tooltip: 'Opciones de cuenta',
                     offset: const Offset(0, 52),
