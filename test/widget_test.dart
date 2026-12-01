@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:jueguitof/caracteristicas/juego/dominio/entidades/jugador_partida.dart';
 import 'package:jueguitof/caracteristicas/juego/dominio/logica/juego_logica.dart';
@@ -9,6 +10,10 @@ import 'package:jueguitof/caracteristicas/juego/presentacion/pantallas/pantalla_
 import 'package:jueguitof/caracteristicas/juego/presentacion/pantallas/pantalla_menu_mapas.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   group('Widget Tests - Camino Feliz', () {
     testWidgets('Renderiza el menú de mapas y navega a la Selección Inicial', (
       WidgetTester tester,

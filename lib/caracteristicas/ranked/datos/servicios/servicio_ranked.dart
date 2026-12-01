@@ -22,7 +22,7 @@ class ServicioRanked {
            servicioAutenticacion ?? ServicioAutenticacion();
 
   Future<ClasificacionRespuesta> obtenerClasificacion({int limite = 10}) async {
-    final Map<String, String> cabeceras = await _cabeceras();
+    final Map<String, String> cabeceras = await _cabeceras(incluirToken: true);
     final Uri uri = Uri.parse('$_urlBase/clasificacion')
         .replace(queryParameters: {'limite': '$limite'});
 

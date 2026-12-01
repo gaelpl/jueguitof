@@ -147,6 +147,12 @@ class TarjetaTop5Clasificacion extends StatelessWidget {
         final List<JugadorClasificacion> entradas = estado.entradas
             .take(5)
             .toList();
+        final JugadorClasificacion? usuarioActual = estado.usuarioActual;
+        final bool usuarioEnTop5 =
+            usuarioActual != null &&
+            entradas.any(
+              (entrada) => entrada.idUsuario == usuarioActual.idUsuario,
+            );
 
         return Container(
           decoration: BoxDecoration(
@@ -250,12 +256,45 @@ class TarjetaTop5Clasificacion extends StatelessWidget {
                       )
                     else
                       Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (final entrada in entradas)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 8),
-                              child: _FilaTop(entrada: entrada),
+                              child: _FilaTop(
+                                entrada: entrada,
+                                resaltar:
+                                    usuarioActual != null &&
+                                    entrada.idUsuario == usuarioActual.idUsuario,
+                              ),
                             ),
+                          if (usuarioActual != null && !usuarioEnTop5) ...[
+                            const Padding(
+                              padding: EdgeInsets.only(top: 2, bottom: 8),
+                              child: Row(
+                                children: [
+                                  Expanded(child: Divider(height: 1)),
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 8),
+                                    child: Text(
+                                      'Tu posición',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: _textoSecundario,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(child: Divider(height: 1)),
+                                ],
+                              ),
+                            ),
+                            _FilaTop(
+                              entrada: usuarioActual,
+                              resaltar: true,
+                              mostrarDetalle: true,
+                            ),
+                          ],
                         ],
                       ),
                   ],
@@ -271,58 +310,110 @@ class TarjetaTop5Clasificacion extends StatelessWidget {
 
 class _FilaTop extends StatelessWidget {
   final JugadorClasificacion entrada;
+  final bool resaltar;
+  final bool mostrarDetalle;
 
-  const _FilaTop({required this.entrada});
+  const _FilaTop({
+    required this.entrada,
+    this.resaltar = false,
+    this.mostrarDetalle = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final Color color = Color(colorDeLiga(entrada.rp));
-    return Row(
-      children: [
-        SizedBox(
-          width: 24,
-          child: Text(
-            '#${entrada.posicion}',
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      decoration: BoxDecoration(
+        color: resaltar ? _cian.withValues(alpha: 0.10) : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: resaltar
+              ? _cian.withValues(alpha: 0.45)
+              : Colors.transparent,
+        ),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 28,
+            child: Text(
+              '#${entrada.posicion}',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: _textoSecundario,
+              ),
+            ),
+          ),
+          CircleAvatar(
+            radius: 15,
+            backgroundColor: color.withValues(alpha: 0.18),
+            child: Text(
+              entrada.inicial,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        entrada.usuario,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _textoPrincipal,
+                        ),
+                      ),
+                    ),
+                    if (resaltar)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 6),
+                        child: Text(
+                          'TÚ',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            color: _cian,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                if (mostrarDetalle) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '${entrada.liga} ${entrada.division}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: _textoSecundario,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Text(
+            '${entrada.rp} RP',
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w800,
-              color: _textoSecundario,
+              color: _azulProfundo,
             ),
           ),
-        ),
-        CircleAvatar(
-          radius: 15,
-          backgroundColor: color.withValues(alpha: 0.18),
-          child: Text(
-            entrada.inicial,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: color,
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            entrada.usuario,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: _textoPrincipal,
-            ),
-          ),
-        ),
-        Text(
-          '${entrada.rp} RP',
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            color: _azulProfundo,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

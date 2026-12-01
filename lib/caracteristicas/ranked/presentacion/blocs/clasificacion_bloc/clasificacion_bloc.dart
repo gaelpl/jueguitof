@@ -18,16 +18,18 @@ class ClasificacionBloc extends Bloc<ClasificacionEvento, ClasificacionEstado> {
   ClasificacionBloc({
     ServicioRanked? servicioRanked,
     ServicioSocket? servicioSocket,
+    Stream<void>? actualizacionesClasificacion,
   }) : _servicioRanked = servicioRanked ?? ServicioRanked(),
        _servicioSocket = servicioSocket ?? ServicioSocket.instancia,
        super(const ClasificacionEstado()) {
     on<CargarClasificacion>(_alCargar);
 
-    _suscripcionActualizacion = _servicioSocket.clasificacionActualizada.listen(
-      (_) {
-        if (!isClosed) add(CargarClasificacion(limite: state.limite));
-      },
-    );
+    _suscripcionActualizacion =
+        (actualizacionesClasificacion ??
+                _servicioSocket.clasificacionActualizada)
+            .listen((_) {
+              if (!isClosed) add(CargarClasificacion(limite: state.limite));
+            });
   }
 
   Future<void> _alCargar(
